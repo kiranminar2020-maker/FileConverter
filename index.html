@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARW → JPG Converter</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>ARW <span class="arrow">→</span> JPG</h1>
+  <p class="sub">Convert Sony RAW files to JPEG right in your browser. Nothing is uploaded.</p>
+</header>
+
+<main>
+  <section class="panel settings">
+    <div class="field">
+      <label for="mode">Conversion mode</label>
+      <select id="mode">
+        <option value="full">Full RAW decode (best quality, slower)</option>
+        <option value="preview">Embedded preview (instant)</option>
+      </select>
+      <small id="modeHint">Develops the sensor data with LibRaw: full resolution, camera white balance.</small>
+    </div>
+    <div class="field">
+      <label for="quality">JPEG quality <output id="qualityOut">92</output></label>
+      <input id="quality" type="range" min="50" max="100" value="92">
+    </div>
+    <div class="field">
+      <label for="maxSize">Max long edge</label>
+      <select id="maxSize">
+        <option value="0">Original size</option>
+        <option value="6000">6000 px</option>
+        <option value="4000">4000 px</option>
+        <option value="3000">3000 px</option>
+        <option value="2048">2048 px</option>
+        <option value="1600">1600 px</option>
+      </select>
+    </div>
+    <div class="field full-only">
+      <label for="wb">White balance</label>
+      <select id="wb">
+        <option value="camera">As shot (camera)</option>
+        <option value="auto">Auto</option>
+      </select>
+    </div>
+    <div class="field full-only">
+      <label for="bright">Brightness <output id="brightOut">1.0</output></label>
+      <input id="bright" type="range" min="0.5" max="2" step="0.1" value="1">
+    </div>
+    <label class="check full-only"><input id="half" type="checkbox"> Half-size decode (4× faster)</label>
+  </section>
+
+  <section id="drop" class="panel drop" tabindex="0">
+    <input id="file" type="file" accept=".arw,.ARW,.srf,.sr2" multiple hidden>
+    <div class="drop-inner">
+      <div class="icon">⬆</div>
+      <p><strong>Drop .ARW files here</strong> or click to choose</p>
+      <small>Batch conversion supported</small>
+    </div>
+  </section>
+
+  <section class="toolbar" id="toolbar" hidden>
+    <span id="summary"></span>
+    <div>
+      <button id="clear" class="ghost">Clear</button>
+      <button id="zip" disabled>Download all (.zip)</button>
+    </div>
+  </section>
+
+  <section id="list" class="list"></section>
+</main>
+
+<footer>RAW decoding by <a href="https://www.libraw.org/" target="_blank" rel="noopener">LibRaw</a> (WebAssembly). Files stay on your device.</footer>
+
+<template id="itemTpl">
+  <article class="item">
+    <div class="thumb"><span class="spinner"></span></div>
+    <div class="meta">
+      <div class="name"></div>
+      <div class="info"></div>
+      <div class="bar"><div></div></div>
+    </div>
+    <div class="actions"><a class="btn dl" hidden>Download</a></div>
+  </article>
+</template>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
