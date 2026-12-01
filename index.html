@@ -3,16 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ARW → JPG Converter</title>
+<title>File Converter — ARW → JPG · PDF → PNG</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <h1>ARW <span class="arrow">→</span> JPG</h1>
-  <p class="sub">Convert Sony RAW files to JPEG right in your browser. Nothing is uploaded.</p>
+  <h1>File Converter</h1>
+  <p class="sub">Converts files right in your browser. Nothing is uploaded.</p>
+  <nav class="tabs" role="tablist">
+    <a href="#arw" role="tab" id="tab-arw">ARW <span class="arrow">→</span> JPG</a>
+    <a href="#pdf" role="tab" id="tab-pdf">PDF <span class="arrow">→</span> PNG</a>
+  </nav>
 </header>
 
-<main>
+<!-- ======================= ARW → JPG ======================= -->
+<main id="view-arw" class="view">
   <section class="panel settings">
     <div class="field">
       <label for="mode">Conversion mode</label>
@@ -71,7 +76,59 @@
   <section id="list" class="list"></section>
 </main>
 
-<footer>RAW decoding by <a href="https://www.libraw.org/" target="_blank" rel="noopener">LibRaw</a> (WebAssembly). Files stay on your device.</footer>
+<!-- ======================= PDF → PNG ======================= -->
+<main id="view-pdf" class="view" hidden>
+  <section id="pdfDrop" class="panel drop" tabindex="0">
+    <input id="pdfFile" type="file" accept=".pdf,application/pdf" hidden>
+    <div class="drop-inner">
+      <div class="icon">⬆</div>
+      <p><strong>Drop a PDF here</strong> or click to choose</p>
+      <small>Every page becomes a PNG named 1.png, 2.png, 3.png …</small>
+    </div>
+  </section>
+
+  <p id="pdfStatus" class="status" hidden></p>
+
+  <section id="pdfControls" class="panel pdf-controls" hidden>
+    <div class="pdf-head">
+      <div>
+        <div class="name" id="pdfName"></div>
+        <div class="info" id="pdfInfo"></div>
+      </div>
+      <button id="pdfClose" class="ghost">Choose another PDF</button>
+    </div>
+    <div class="pdf-row">
+      <div class="field">
+        <label for="pdfDpi">Resolution</label>
+        <select id="pdfDpi">
+          <option value="72">72 DPI (screen, small)</option>
+          <option value="150" selected>150 DPI (good quality)</option>
+          <option value="300">300 DPI (print quality)</option>
+        </select>
+      </div>
+      <div class="field grow">
+        <label for="pdfPages">Pages to download</label>
+        <input id="pdfPages" type="text" placeholder="e.g. 1, 3, 5-8" autocomplete="off" spellcheck="false">
+        <small>Type page numbers or tick pages below. <a href="#" id="pdfSelAll">Select all</a> · <a href="#" id="pdfSelNone">Clear</a></small>
+      </div>
+    </div>
+    <div class="pdf-actions">
+      <span id="pdfProgress" class="info"></span>
+      <div>
+        <button id="pdfDlSel" class="ghost" disabled>Download selected</button>
+        <button id="pdfDlAll">Download all pages</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="pdfGrid" class="grid"></section>
+</main>
+
+<footer>
+  RAW decoding by <a href="https://www.libraw.org/" target="_blank" rel="noopener">LibRaw</a> ·
+  PDF rendering by <a href="https://mozilla.github.io/pdf.js/" target="_blank" rel="noopener">PDF.js</a>.
+  Files stay on your device.
+</footer>
 
 <template id="itemTpl">
   <article class="item">
@@ -85,6 +142,29 @@
   </article>
 </template>
 
+<template id="pageTpl">
+  <article class="page">
+    <label class="page-thumb"><canvas></canvas><input type="checkbox" class="page-check"></label>
+    <div class="page-foot">
+      <span class="page-label"></span>
+      <button class="ghost small page-dl">PNG</button>
+    </div>
+  </article>
+</template>
+
+<script>
+  // Tab switching (#arw / #pdf)
+  function showTab() {
+    const t = location.hash === '#pdf' ? 'pdf' : 'arw';
+    for (const id of ['arw', 'pdf']) {
+      document.getElementById('view-' + id).hidden = id !== t;
+      document.getElementById('tab-' + id).setAttribute('aria-selected', id === t);
+    }
+  }
+  addEventListener('hashchange', showTab);
+  showTab();
+</script>
 <script type="module" src="app.js"></script>
+<script type="module" src="pdf2png.js"></script>
 </body>
 </html>
