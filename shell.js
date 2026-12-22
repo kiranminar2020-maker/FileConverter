@@ -1,6 +1,6 @@
 // App shell: navigation, home screen, theme, settings, page-wide drag and drop.
-import { TOOLS, giveFiles, toast, store, icon, escapeHtml } from './ui.js';
-import { service, checkService, base } from './api.js';
+import { TOOLS, giveFiles, toast, askPassword, store, icon, escapeHtml } from './ui.js';
+import { service, checkService, base, call } from './api.js';
 
 const $ = (id) => document.getElementById(id);
 const VIEWS = { home: 'Home', arw: 'ARW to JPG', cutout: 'Background Remover', pdf: 'PDF to PNG', cmyk: 'RGB to CMYK', settings: 'Settings', help: 'Help' };
@@ -114,18 +114,27 @@ $('themeSeg').addEventListener('click', (e) => {
 addEventListener('fc:service', () => {
   const { state, info, message } = service;
   $('svcState').dataset.state = state;
-  $('svcState').textContent = { ready: 'Connected', starting: 'Starting up…', checking: 'Checking…', offline: 'Not connected' }[state] +
+  $('svcState').textContent = { ready: 'Connected', starting: 'Starting up…', checking: 'Checking…', locked: 'Access code needed', offline: 'Not connected' }[state] +
     (state === 'ready' && !info.ghostscript ? '. Ghostscript was not found, so CMYK previews are unavailable.' : '');
   if (info) $('svcKeep').textContent = info.limits.keep_minutes;
   for (const el of document.querySelectorAll('[data-offline]')) {
     el.hidden = state === 'ready' || state === 'checking';
-    el.querySelector('[data-offline-title]').textContent = state === 'starting' ? 'Starting the processing service' : 'This tool needs the processing service';
-    el.querySelector('[data-offline-text]').textContent = state === 'starting'
+    el.querySelector('[data-offline-title]').textContent = { starting: 'Starting the processing service', locked: 'This tool is protected' }[state] || 'This tool needs the processing service';
+    el.querySelector('[data-retry]').textContent = state === 'locked' ? 'Enter access code' : 'Check again';
+    el.querySelector('[data-offline-text]').textContent = state === 'locked' ? 'Enter the access code of this site to use it. This browser will remember it for 30 days.' : state === 'starting'
       ? 'This takes a few seconds, or a few minutes the very first time.'
-      : message || (base() ? 'Nothing answered at the address in Settings.' : 'It runs in Python, which this website cannot host. Start the app on your computer with “node server.js”, or enter a service address in Settings.');
+      : message || (base() ? 'Nothing answered at the address in Settings.' : 'It runs in a Python service, which did not answer on this website. Start the app on your computer with “node server.js”, or enter a service address in Settings.');
   }
 });
-for (const b of document.querySelectorAll('[data-retry]')) b.addEventListener('click', checkService);
+for (const b of document.querySelectorAll('[data-retry]')) b.addEventListener('click', async () => {
+  if (service.state !== 'locked') return checkService();
+  const code = await askPassword('Enter the access code of this site.', 'Access code', 'Continue');
+  if (!code) return;
+  try {
+    await call('/api/access', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+    checkService();
+  } catch (err) { toast(err.message, 'error'); }
+});
 $('svcUrl').value = base();
 $('svcForm').addEventListener('submit', async (e) => {
   e.preventDefault();

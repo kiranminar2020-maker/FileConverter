@@ -36,7 +36,7 @@ class Model:
     logits: bool
 
 
-MODELS = {m.id: m for m in (
+ALL = (
     Model("quality", "Best quality", "BiRefNet. Hair, fur and fine edges.", "MIT", "birefnet-lite.onnx",
           RELEASE + "BiRefNet-general-bb_swin_v1_tiny-epoch_232.onnx",
           "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333", 224005088,
@@ -45,7 +45,11 @@ MODELS = {m.id: m for m in (
           RELEASE + "isnet-general-use.onnx",
           "60920e99c45464f2ba57bee2ad08c919a52bbf852739e96947fbb4358c0d964a", 178648008,
           (0.5, 0.5, 0.5), (1.0, 1.0, 1.0), False),
-)}
+)
+# Best quality needs about 5 GB of memory, so small servers offer fewer models.
+_offered = os.environ.get("FC_MODEL_IDS", "quality,fast").split(",")
+MODELS = {m.id: m for m in ALL if m.id in _offered}
+DEFAULT = next(iter(MODELS))
 
 _sessions: dict[str, ort.InferenceSession] = {}
 _lock = threading.Lock()
@@ -86,7 +90,7 @@ def session(model: Model) -> ort.InferenceSession:
     with _lock:
         if model.id not in _sessions:
             opts = ort.SessionOptions()
-            opts.intra_op_num_threads = max(1, (os.cpu_count() or 4) - 2)   # keep the computer responsive
+            opts.intra_op_num_threads = int(os.environ.get("FC_THREADS", 0)) or max(1, (os.cpu_count() or 4) - 2)   # keep the computer responsive
             opts.enable_cpu_mem_arena = False                               # return memory between images
             wanted = ["CUDAExecutionProvider", "CoreMLExecutionProvider", "DmlExecutionProvider", "CPUExecutionProvider"]
             have = ort.get_available_providers()

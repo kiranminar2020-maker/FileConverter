@@ -1,4 +1,6 @@
 import io
+import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -111,3 +113,45 @@ def test_opaque_pixels_are_not_altered():
     alpha = np.tile(np.linspace(0, 1.2, 80).clip(0, 1).astype(np.float32), (80, 1))
     out = remove.clean_colours(rgb, alpha)
     assert (out[alpha >= 0.995] == rgb[alpha >= 0.995]).all()
+
+
+def test_streamed_status_and_upload_in_pieces(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(service.pieces, "FOLDER", str(tmp_path / "parts"))
+    path = tmp_path / "a.pdf"
+    fx.simple(path)
+    data, uid, step = path.read_bytes(), "ab" * 16, 10_000
+    chunks = [data[i:i + step] for i in range(0, len(data), step)]
+    for n, chunk in enumerate(chunks):
+        assert client.post(f"/api/parts/{uid}/{n}", content=chunk).status_code == 204
+    r = client.post(f"/api/cmyk?parts={uid}:{len(chunks)}&name=a.pdf", headers={"accept": "application/x-ndjson"})
+    states = [json.loads(line) for line in r.text.splitlines()]
+    assert states[-1]["state"] == "inspected" and states[-1]["result"]["pages"] == 3
+    assert not list((tmp_path / "parts").rglob("*/0")), "pieces must be deleted"
+    assert client.post(f"/api/cmyk?parts={uid}:1").status_code == 502
+    assert client.post("/api/cmyk?parts=../../x:1").status_code == 400
+    assert client.post(f"/api/parts/{uid}/0", content=b"x" * (6 << 20)).status_code == 413
+
+
+def test_access_code(client, monkeypatch):
+    monkeypatch.setattr(service, "ACCESS_CODE", "letmein")
+    assert client.get("/api/health").status_code == 401
+    assert client.post("/api/access", json={"code": "nope"}).status_code == 403
+    assert client.post("/api/access", json={"code": "letmein"}).status_code == 200
+    assert client.get("/api/health").status_code == 200
+    client.cookies.clear()
+
+
+def test_copies_do_not_delete_each_others_files(tmp_path, monkeypatch):
+    def use(root):
+        monkeypatch.setattr(service, "ROOT", root)
+        monkeypatch.setattr(service, "JOBS", root / "jobs")
+        monkeypatch.setattr(service, "ICC", root / "profiles")
+    other, killed = tmp_path / "run-other", tmp_path / "run-killed"
+    for d in (other, killed):
+        (d / "jobs").mkdir(parents=True)
+    os.utime(killed, (0, 0))
+    use(tmp_path / "run-mine")
+    with TestClient(service.app, base_url="http://localhost") as c:
+        assert c.get("/api/health").status_code == 200
+        assert not killed.exists()
+    assert other.exists() and not (tmp_path / "run-mine").exists()

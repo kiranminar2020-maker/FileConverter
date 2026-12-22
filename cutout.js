@@ -1,16 +1,15 @@
 // Background Remover workspace. The segmentation model runs in service/cutout.
 import { registerTool, wireDrop, toast, addRecent, fmtBytes, icon, escapeHtml, store } from './ui.js';
-import { call, postJson, upload, url, service } from './api.js';
+import { call, run, getFile, maxBytes, service } from './api.js';
 import { Viewer } from './viewer.js';
 import { makeZip, saveBlob } from './zip.js';
 
 const $ = (id) => document.getElementById(id);
 const PREVIEW = 1600;
 
-const items = [];      // { file, id, state, stage, w, h, thumb, result, error, version }
+const items = [];      // { file, state, stage, w, h, thumb, result, png, out, error }
 let current = null;
 let sending = false;
-let polling = false;
 let method = store.get('cutMethod', 'quality');
 
 const viewer = new Viewer('cutViewer', { labels: ['Original', 'Cut-out'], onPage: (d) => step(d), onScale: sharpen });
@@ -24,10 +23,10 @@ const options = () => ({ model: method, refine_edges: $('cutRefine').checked, cl
 // ---------- Adding files ----------
 function addFiles(files) {
   if (service.state !== 'ready') return toast('The processing service is not connected.', 'error');
-  const limit = service.info.limits.image_mb;
+  const limit = Math.floor(maxBytes('image_mb') / 1048576);
   for (const file of files) {
     if (file.size > limit * 1048576) { toast(`${file.name} is larger than the ${limit} MB limit.`, 'error'); continue; }
-    const item = { file, state: 'waiting', options: options(), version: 0 };
+    const item = { file, state: 'waiting', options: options() };
     items.push(item);
     makeThumb(item);
     if (!current) select(item);
@@ -61,58 +60,47 @@ async function makeThumb(item) {
   if (item === current) show();
 }
 
+/** One photo at a time: upload, process, fetch the PNG, then let the server delete its copy. */
 async function sendNext() {
   if (sending) return;
   sending = true;
   let item;
   while ((item = items.find((i) => i.state === 'waiting'))) {
-    item.state = 'uploading';
-    draw(item);
+    const i = item;
+    i.state = 'uploading';
+    i.task = {};
+    draw(i);
+    let id = null;
     try {
-      const q = new URLSearchParams(item.options);
-      item.sending = upload(`/api/cutout?${q}`, item.file, (d, t) => { item.stage = `Uploading, ${fmtBytes(d)} of ${fmtBytes(t)}`; draw(item); });
-      const made = await item.sending;
-      if (item.gone) { call(`/api/cutout/${made.id}`, { method: 'DELETE' }).catch(() => {}); continue; }
-      Object.assign(item, { id: made.id, state: 'queued', stage: null, result: made.result });
-      poll();
+      const s = await run(`/api/cutout?${new URLSearchParams(i.options)}`, {
+        file: i.file, task: i.task,
+        onUpload: (d, t) => { i.stage = `Uploading, ${fmtBytes(d)} of ${fmtBytes(t)}`; draw(i); },
+        onStatus: (x) => {
+          id = x.id;
+          const t = x.stage;
+          i.stage = t ? t.stage + (t.total ? `, ${fmtBytes(t.done)} of ${fmtBytes(t.total)}` : '') : null;
+          if (x.state === 'queued' || x.state === 'working') i.state = x.state;
+          draw(i);
+        },
+      });
+      id = s.id;
+      if (s.state === 'failed') throw new Error(s.error);
+      i.stage = 'Fetching the result';
+      draw(i);
+      const blob = await getFile(`/api/cutout/${id}/download`);
+      if (!i.gone) {
+        if (i.out) URL.revokeObjectURL(i.out);
+        Object.assign(i, { state: 'done', stage: null, result: s.result, png: blob, out: URL.createObjectURL(blob) });
+        addRecent('cutout', outName(i));
+        if (s.result.warning) toast(`${i.file.name}: ${s.result.warning}`, 'error');
+      }
     } catch (err) {
-      if (!item.gone) Object.assign(item, { state: 'failed', error: err.message });
+      if (!i.gone) Object.assign(i, { state: 'failed', stage: null, error: err.message });
     }
-    draw(item);
+    if (id) call(`/api/cutout/${id}`, { method: 'DELETE' }).catch(() => {});
+    if (!i.gone) draw(i);
   }
   sending = false;
-}
-
-const active = (i) => i.state === 'queued' || i.state === 'working';
-
-async function poll() {
-  if (polling) return;
-  polling = true;
-  let misses = 0;
-  while (items.some(active)) {
-    for (const item of items.filter(active)) {
-      try {
-        const s = await call(`/api/cutout/${item.id}`);
-        misses = 0;
-        if (item.gone) continue;
-        const t = s.stage;
-        item.stage = t ? t.stage + (t.total ? `, ${fmtBytes(t.done)} of ${fmtBytes(t.total)}` : '') : null;
-        const was = item.state;
-        Object.assign(item, { state: s.state, result: s.result, error: s.error });
-        if (s.state === 'done' && was !== 'done') {
-          item.version++;
-          item.full = false;
-          addRecent('cutout', outName(item));
-          if (s.result.warning) toast(`${item.file.name}: ${s.result.warning}`, 'error');
-        }
-        draw(item);
-      } catch (err) {
-        if (err.status === 404 || ++misses > 8) { Object.assign(item, { state: 'failed', error: err.message }); draw(item); }
-      }
-    }
-    await new Promise((r) => setTimeout(r, 600));
-  }
-  polling = false;
 }
 
 // ---------- Current photo ----------
@@ -144,7 +132,7 @@ function show() {
   const original = i.full ? (i.fullUrl ??= URL.createObjectURL(i.file)) : i.thumb;
   if (original !== viewer.shownA) { viewer.shownA = original; viewer.setImage('a', original, original === null ? 'No preview' : ''); }
   if (i.state === 'done') {
-    const src = url(`/api/cutout/${i.id}/${i.full ? 'download' : 'preview'}?v=${i.version}`);
+    const src = i.out;
     if (viewer.panes.b.dataset.src !== src || !viewer.panes.b.querySelector('img').src) { viewer.panes.b.dataset.src = src; viewer.setImage('b', src); }
   } else {
     viewer.panes.b.dataset.src = '';
@@ -153,8 +141,8 @@ function show() {
   const a = $('cutDownload'), ready = i.state === 'done';
   a.classList.toggle('disabled', !ready);
   a.setAttribute('aria-disabled', !ready);
-  if (ready) a.href = url(`/api/cutout/${i.id}/download`); else a.removeAttribute('href');
-  $('cutRerun').disabled = !(i.id && (ready || i.state === 'failed'));
+  if (ready) { a.href = i.out; a.download = outName(i); } else a.removeAttribute('href');
+  $('cutRerun').disabled = !(i.thumb && (ready || i.state === 'failed'));
 }
 
 /** Past the preview's own resolution, switch to the full-size files. */
@@ -203,8 +191,8 @@ function drawStrip() {
 
 function remove(item) {
   item.gone = true;
-  item.sending?.abort();
-  if (item.id) call(`/api/cutout/${item.id}`, { method: 'DELETE' }).catch(() => {});
+  item.task?.abort?.();
+  if (item.out) URL.revokeObjectURL(item.out);
   if (item.thumb) URL.revokeObjectURL(item.thumb);
   if (item.fullUrl) URL.revokeObjectURL(item.fullUrl);
   item.el.remove();
@@ -228,24 +216,23 @@ function remove(item) {
 }
 
 // ---------- Inspector ----------
-$('cutRerun').addEventListener('click', async () => {
-  const i = current;
-  try {
-    await postJson(`/api/cutout/${i.id}/run`, options());
-    Object.assign(i, { state: 'queued', stage: null, error: null });
-    draw(i);
-    poll();
-  } catch (err) { toast(err.message, 'error'); }
+$('cutRerun').addEventListener('click', () => {
+  Object.assign(current, { state: 'waiting', stage: null, error: null, options: options() });
+  draw(current);
+  sendNext();
 });
 
 function drawModels() {
   const list = service.info?.models || [];
+  if (list.length && !list.some((m) => m.id === method)) method = list[0].id;
+  $('cutFewer').hidden = !list.length || list.some((m) => m.id === 'quality');
   $('cutModels').innerHTML = list.map((m) => `<label class="choice"><input type="radio" name="cutModel" value="${m.id}"${m.id === method ? ' checked' : ''}><span><strong>${escapeHtml(m.name)}</strong><small>${escapeHtml(m.note)}${m.installed ? '' : ` Downloads ${m.size_mb} MB on first use.`}</small></span></label>`).join('');
 }
 $('cutModels').addEventListener('change', (e) => { method = e.target.value; store.set('cutMethod', method); });
 addEventListener('fc:service', () => {
   if (service.state !== 'ready') return;
-  const { image_mb, image_mp } = service.info.limits;
+  const { image_mp } = service.info.limits;
+  const image_mb = Math.floor(maxBytes('image_mb') / 1048576);
   $('cutLimit').textContent = `PNG, JPG and WebP, up to ${image_mb} MB or ${image_mp} megapixels each.`;
   drawModels();
 });
@@ -266,13 +253,8 @@ $('cutZip').addEventListener('click', async () => {
   zipping = true;
   $('cutZip').disabled = true;
   try {
-    const files = [];
-    for (const i of ready) {
-      $('cutZip').textContent = `Collecting ${files.length + 1} of ${ready.length}…`;
-      const res = await fetch(url(`/api/cutout/${i.id}/download`));
-      if (!res.ok) throw new Error(`${i.file.name} is no longer available.`);
-      files.push({ name: outName(i), blob: await res.blob() });
-    }
+    $('cutZip').textContent = 'Building the zip…';
+    const files = ready.map((i) => ({ name: outName(i), blob: i.png }));
     saveBlob(await makeZip(files), 'no-background.zip');
   } catch (err) { toast(err.message, 'error'); }
   zipping = false;

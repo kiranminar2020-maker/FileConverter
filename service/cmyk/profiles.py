@@ -1,7 +1,6 @@
 """Finds CMYK output profiles installed on this computer.
 
-Profiles are never bundled with the app: Adobe's and most vendors' profiles may
-not be redistributed. Anything in service/profiles or uploaded by the user works too.
+Profiles are not part of the repository: most may not be redistributed freely. Anything in service/profiles or uploaded by the user works too.
 """
 from __future__ import annotations
 
@@ -17,6 +16,8 @@ LOCAL = HERE / "profiles"
 KNOWN = [
     ("fogra39", "Coated FOGRA39 (ISO Coated v2)", "FOGRA39", "Offset on coated paper, Europe and much of Asia",
      ["ISOcoated_v2_eci.icc", "CoatedFOGRA39.icc"], "https://www.eci.org"),
+    ("fogra39-300", "ISO Coated v2 300% (FOGRA39)", "FOGRA39", "Like FOGRA39, with total ink limited to 300%",
+     ["ISOcoated_v2_300_eci.icc"], "https://www.eci.org"),
     ("fogra51", "PSO Coated v3 (FOGRA51)", "FOGRA51", "Current European standard for premium coated paper",
      ["PSOcoated_v3.icc"], "https://www.eci.org"),
     ("fogra52", "PSO Uncoated v3 (FOGRA52)", "FOGRA52", "Current European standard for uncoated paper",
@@ -27,8 +28,12 @@ KNOWN = [
      ["CoatedGRACoL2006.icc", "GRACoL2006_Coated1v2.icc"], "https://www.color.org/registry/"),
     ("swop", "U.S. Web Coated (SWOP) v2", "CGATS TR 001", "Web offset magazines, North America",
      ["USWebCoatedSWOP.icc"], ""),
+    ("swop2006", "SWOP 2006 Coated 3", "CGATS TR 003", "Web offset on grade 3 paper, North America",
+     ["SWOP2006_Coated3v2.icc"], "https://www.color.org/registry/"),
     ("fogra29", "Uncoated FOGRA29", "FOGRA29", "Offset on uncoated paper",
      ["UncoatedFOGRA29.icc"], ""),
+    ("japan2011", "Japan Color 2011 Coated", "JC201103", "Sheetfed offset on coated paper, Japan",
+     ["JapanColor2011Coated.icc"], "https://www.color.org/registry/"),
     ("japan2001", "Japan Color 2001 Coated", "JC200103", "Sheetfed offset on coated paper, Japan",
      ["JapanColor2001Coated.icc"], ""),
 ]

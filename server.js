@@ -31,7 +31,7 @@ function freePort() {
 
 function ping() {
   return new Promise((resolve) => {
-    http.get({ host: '127.0.0.1', port: service.port, path: '/api/health', timeout: 3000 }, (r) => { r.resume(); resolve(r.statusCode === 200); })
+    http.get({ host: '127.0.0.1', port: service.port, path: '/api/health', timeout: 3000 }, (r) => { r.resume(); resolve(r.statusCode === 200 || r.statusCode === 401); })
       .on('error', () => resolve(false)).on('timeout', function () { this.destroy(); });
   });
 }

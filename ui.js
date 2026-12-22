@@ -61,10 +61,12 @@ export function toast(text, kind = 'info') {
   setTimeout(() => el.remove(), kind === 'error' ? 8000 : 4500);
 }
 
-export function askPassword(text) {
+export function askPassword(text, title = 'Password needed', button = 'Open') {
   const dialog = document.getElementById('passwordDialog');
   const input = document.getElementById('passwordInput');
   document.getElementById('passwordText').textContent = text;
+  dialog.querySelector('h2').textContent = title;
+  dialog.querySelector('.btn.primary').textContent = button;
   input.value = '';
   dialog.returnValue = 'cancel';
   dialog.showModal();

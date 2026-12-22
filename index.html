@@ -320,6 +320,7 @@
         <div class="insp-body">
           <h2>Method</h2>
           <div class="choices" role="radiogroup" aria-label="Method" id="cutModels"></div>
+          <p class="hint" id="cutFewer" hidden>Best quality needs more memory than this server has. It is available when you run the app on your own computer.</p>
           <label class="switch"><input type="checkbox" id="cutRefine" checked><span>Refine edges<small>Follows hair and outlines in large photos</small></span></label>
           <label class="switch"><input type="checkbox" id="cutClean" checked><span>Remove colour fringes<small>Clears the halo left by the old background</small></span></label>
           <button class="btn quiet wide" id="cutRerun" disabled><svg class="ic " aria-hidden="true"><use href="#i-redo"/></svg>Process this photo again</button>
@@ -350,7 +351,7 @@
       <section>
         <h2>Processing service</h2>
         <p class="svc" id="svcState" role="status"></p>
-        <p class="hint">RGB to CMYK and Background Remover run in a Python service started by <code>node server.js</code>. Leave the address empty to use the one that came with this page.</p>
+        <p class="hint">RGB to CMYK and Background Remover run in a Python service, either on this website’s server or on your computer (<code>node server.js</code>). Leave the address empty to use the one that came with this page.</p>
         <form id="svcForm" class="inline-form"><label class="sr" for="svcUrl">Service address</label><input id="svcUrl" type="url" placeholder="https://tools.example.com"><button class="btn quiet">Save and check</button></form>
       </section>
       <section>

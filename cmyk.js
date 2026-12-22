@@ -1,14 +1,15 @@
 // RGB to CMYK workspace. The conversion itself happens in service/cmyk.
 import { registerTool, wireDrop, toast, addRecent, fmtBytes, icon, escapeHtml, store } from './ui.js';
-import { call, postJson, upload, url, service, ApiError } from './api.js';
+import { call, run as runJob, getFile, maxBytes, url, service, ApiError } from './api.js';
 import { Viewer } from './viewer.js';
 
 const $ = (id) => document.getElementById(id);
 const form = $('cpanel-settings');
 const STEPS = ['Uploading', 'Inspecting PDF', 'Reading colour spaces', 'Applying ICC conversion', 'Preserving PDF objects', 'Validating the result', 'Preparing download'];
 
-let job = null;        // { id, name, file size, info, report }
-let sending = null;    // running upload
+let job = null;        // { id, file, info, report, options, output }
+let task = {};         // running request; abort() stops it
+let customIcc = null;   // { id, file } of the last added profile, in case the server forgets it
 let run = 0;           // increases whenever earlier async work becomes irrelevant
 let page = 1;
 let profiles = [];
@@ -61,13 +62,20 @@ function noteProfile() {
   refreshButtons();
 }
 $('cmykProfile').addEventListener('change', () => { store.set('profile', $('cmykProfile').value); noteProfile(); });
+async function addProfile(file) {
+  const form = new FormData();
+  form.append('file', file);
+  const p = await call('/api/cmyk/profiles', { method: 'POST', body: form });
+  customIcc = { id: p.id, file };
+  return p;
+}
 $('cmykIcc').addEventListener('click', () => $('cmykIccFile').click());
 $('cmykIccFile').addEventListener('change', async () => {
   const file = $('cmykIccFile').files[0];
   $('cmykIccFile').value = '';
   if (!file) return;
   try {
-    const p = await upload('/api/cmyk/profiles', file);
+    const p = await addProfile(file);
     await loadProfiles(p.id);
     staleResult();
     toast(`${p.name} is ready to use.`, 'success');
@@ -75,16 +83,24 @@ $('cmykIccFile').addEventListener('change', async () => {
 });
 addEventListener('fc:service', () => {
   if (service.state !== 'ready') return refreshButtons();
-  $('cmykLimit').textContent = `Up to ${service.info.limits.pdf_mb} MB. Files are deleted when you remove them.`;
+  $('cmykLimit').textContent = `Up to ${Math.floor(maxBytes('pdf_mb') / 1048576)} MB. Files are deleted when you remove them.`;
   loadProfiles().catch((err) => toast(err.message, 'error'));
 });
 
 // ---------- File ----------
+/** Free the copies kept in this browser. */
+function dropFiles() {
+  for (const u of job?.urls?.values() || []) URL.revokeObjectURL(u);
+  if (job) job.urls = new Map();
+  if (job?.output) { URL.revokeObjectURL(job.output); job.output = null; }
+}
+
 async function reset() {
   run++;
-  sending?.abort();
+  task.abort?.();
+  dropFiles();
   if (job?.id) call(`/api/cmyk/${job.id}`, { method: 'DELETE' }).catch(() => {});
-  job = sending = null;
+  job = null;
   page = 1;
   $('cmykWork').hidden = true;
   $('cmykDrop').hidden = false;
@@ -101,10 +117,10 @@ async function reset() {
 
 async function openPdf(file) {
   if (service.state !== 'ready') return toast('The processing service is not connected.', 'error');
-  if (file.size > service.info.limits.pdf_mb * 1048576) return toast(`${file.name} is larger than the ${service.info.limits.pdf_mb} MB limit.`, 'error');
+  if (file.size > maxBytes('pdf_mb')) return toast(`${file.name} is larger than the ${Math.floor(maxBytes('pdf_mb') / 1048576)} MB limit.`, 'error');
   await reset();
   const me = ++run;
-  job = { name: file.name, size: file.size, busy: true };
+  job = { file, name: file.name, size: file.size, busy: true, urls: new Map() };
   $('cmykDrop').hidden = true;
   $('cmykWork').hidden = false;
   $('cmykName').textContent = file.name;
@@ -113,13 +129,8 @@ async function openPdf(file) {
   steps('Uploading');
   refreshButtons();
   try {
-    sending = upload('/api/cmyk', file, (done, total) => run === me && steps('Uploading', `${fmtBytes(done)} of ${fmtBytes(total)}`));
-    const created = await sending;
-    sending = null;
-    if (run !== me) return void call(`/api/cmyk/${created.id}`, { method: 'DELETE' }).catch(() => {});
-    job.id = created.id;
-    const s = await follow(me, (x) => x.state === 'inspected' || x.state === 'failed');
-    if (!s) return;
+    const s = await send(me);
+    if (run !== me) return;
     job.busy = false;
     if (s.state === 'failed') throw new ApiError(s.error);
     job.info = s.result;
@@ -135,15 +146,41 @@ async function openPdf(file) {
   refreshButtons();
 }
 
-/** Poll until `done` says so. Returns null when the user has moved on. */
-async function follow(me, done) {
-  for (;;) {
-    const s = await call(`/api/cmyk/${job.id}`);
-    if (run !== me) return null;
-    if (done(s)) return s;
-    if (s.stage) steps(s.stage.stage, s.stage.total ? `page ${Math.max(1, s.stage.done)} of ${s.stage.total}` : '');
-    await new Promise((r) => setTimeout(r, 350));
-    if (run !== me) return null;
+/** Upload and inspect the file. Also used when the server no longer has it. */
+async function send(me) {
+  task = {};
+  const s = await runJob('/api/cmyk', {
+    file: job.file, task,
+    onUpload: (done, total) => run === me && steps('Uploading', `${fmtBytes(done)} of ${fmtBytes(total)}`),
+    onStatus: (x) => progress(me, x),
+  });
+  if (run === me) job.id = s.id;
+  else call(`/api/cmyk/${s.id}`, { method: 'DELETE' }).catch(() => {});
+  return s;
+}
+
+function progress(me, s) {
+  if (run === me && s.stage) steps(s.stage.stage, s.stage.total ? `page ${Math.max(1, s.stage.done)} of ${s.stage.total}` : '');
+}
+
+async function convertOnce(me) {
+  task = {};
+  const s = await runJob(`/api/cmyk/${job.id}/convert`, { json: job.options, task, onStatus: (x) => progress(me, x) });
+  if (s.error) throw new ApiError(s.error);
+  return s;
+}
+
+/** Convert; if the server has forgotten the file or the added profile meanwhile, send it again first. */
+async function convert(me) {
+  try {
+    return await convertOnce(me);
+  } catch (err) {
+    if (run !== me) throw err;
+    if (err.status === 404) await send(me);
+    else if (err.status !== 400) throw err;
+    if (customIcc?.id === job.options.profile) await addProfile(customIcc.file);
+    else if (err.status === 400) throw err;
+    return convertOnce(me);
   }
 }
 
@@ -159,11 +196,17 @@ $('cmykConvert').addEventListener('click', async () => {
   refreshButtons();
   viewer.setImage('b', null, 'Converting…');
   try {
-    await postJson(`/api/cmyk/${job.id}/convert`, options);
-    const s = await follow(me, (x) => x.state === 'done' || (x.state === 'inspected' && x.error));
-    if (!s) return;
-    if (s.error) throw new ApiError(s.error);
+    job.options = options;
+    dropFiles();
+    const s = await convert(me);
+    if (run !== me) return;
     steps('Preparing download');
+    // Keep the result here, so the download works even after the server has dropped it.
+    if (service.info.ephemeral) {
+      const blob = await getFile(`/api/cmyk/${job.id}/download`);
+      if (run !== me) return;
+      job.output = URL.createObjectURL(blob);
+    }
     job.report = s.report;
     job.busy = false;
     showReport();
@@ -200,7 +243,10 @@ function refreshButtons() {
   $('cmykConvert').hidden = !showConvert;
   $('cmykConvert').className = 'btn primary wide';
   $('cmykDownload').hidden = !ready || job.stale;
-  if (ready) $('cmykDownload').href = url(`/api/cmyk/${job.id}/download?name=${encodeURIComponent(outName())}`);
+  if (ready) {
+    $('cmykDownload').href = job.output || url(`/api/cmyk/${job.id}/download?name=${encodeURIComponent(outName())}`);
+    $('cmykDownload').download = outName() + '.pdf';
+  }
   for (const el of form.elements) if (el.id !== 'cmykOut') el.disabled = !!job?.busy;
 }
 $('cmykOut').addEventListener('input', refreshButtons);
@@ -220,7 +266,31 @@ function fail(text) {
 }
 
 // ---------- Preview ----------
-const previewUrl = (which, n, stamp = '') => url(`/api/cmyk/${job.id}/preview/${which}/${n}?width=${previewWidth}${stamp && '&v=' + stamp}`);
+let restoring = null;
+async function pageImage(which, n) {
+  const key = `${which === 'a' ? 'before' : 'after'}/${n}?width=${previewWidth}`;
+  const me = run, mine = job;
+  if (!mine.urls.has(key)) {
+    const load = () => getFile(`/api/cmyk/${mine.id}/preview/${key}`);
+    const blob = await load().catch(async (err) => {
+      if (![404, 409].includes(err.status) || run !== me || mine.busy) throw err;
+      restoring ??= (async () => { await send(me); if (mine.report) await convert(me); })().finally(() => { restoring = null; steps(null); });
+      await restoring;
+      return load();
+    });
+    if (run !== me) return null;
+    mine.urls.set(key, URL.createObjectURL(blob));
+  }
+  return mine.urls.get(key);
+}
+function drawPage(which, n) {
+  const me = run, width = previewWidth;
+  const current = () => run === me && n === page && width === previewWidth;
+  const img = viewer.panes[which].querySelector('img');
+  if (!img.getAttribute('src')) viewer.setImage(which, null, 'Loading preview…');
+  return pageImage(which, n).then((src) => src && current() && viewer.setImage(which, src))
+    .catch((err) => { if (current()) viewer.setImage(which, null, err.message); });
+}
 
 async function showPage(n, force) {
   if (!job?.info) return;
@@ -235,8 +305,8 @@ async function showPage(n, force) {
   }
   if (moved) { previewWidth = 1400; viewer.panes.a.querySelector('img').removeAttribute('src'); viewer.panes.b.querySelector('img').removeAttribute('src'); }
   const size = job.info.sizes.length === 1 ? job.info.sizes[0] : null;
-  const a = viewer.setImage('a', previewUrl('before', n));
-  const b = job.report ? viewer.setImage('b', previewUrl('after', n, job.report.stamp ??= Date.now())) : null;
+  const a = drawPage('a', n);
+  const b = job.report ? drawPage('b', n) : null;
   a.then(() => {
     const img = viewer.panes.a.querySelector('img');
     if (n !== page || !img.naturalWidth) return;

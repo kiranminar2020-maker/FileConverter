@@ -15,6 +15,11 @@ dependencies = [
   "opencv-python-headless",
 ]
 
+[project.optional-dependencies]
+cloud = [
+    "vercel-blob>=0.5",
+]
+
 [dependency-groups]
 dev = ["pytest", "pytest-xdist", "httpx", "reportlab"]
 

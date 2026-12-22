@@ -1,5 +1,26 @@
 {
-  "builds": [
-    { "src": "**", "use": "@vercel/static" }
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "service": {
+      "root": "service/",
+      "entrypoint": "Dockerfile"
+    },
+    "web": {
+      "root": "./"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "service"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "web"
+      }
+    }
   ]
 }
