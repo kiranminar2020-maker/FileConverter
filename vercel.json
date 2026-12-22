@@ -6,7 +6,9 @@
       "entrypoint": "Dockerfile"
     },
     "web": {
-      "root": "./"
+      "root": "site/",
+      "buildCommand": "sh build.sh",
+      "outputDirectory": "dist"
     }
   },
   "rewrites": [

@@ -1,0 +1,5 @@
+{
+  "name": "file-converter-site",
+  "private": true,
+  "scripts": { "build": "sh build.sh" }
+}

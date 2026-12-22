@@ -26,7 +26,7 @@ The app listens on this computer only. Opening `index.html` directly from disk d
 
 `vercel.json` deploys two services: the static site, and `service/Dockerfile` as a container behind `/api`. Containers and services are beta features of Vercel.
 
-1. Import the GitHub repository at https://vercel.com/new and keep the detected settings.
+1. Import the GitHub repository at https://vercel.com/new and choose the **Services** application preset.
 2. Under Storage, create a **private** Blob store, connect it to the project and tick the option that adds a read-write token. Vercel limits requests to 4.5 MB, so larger files go up in pieces that wait in this store. They are deleted as soon as the file is put together. Without the store, files are limited to 4 MB.
 3. Recommended: add an environment variable `FC_ACCESS_CODE`. The two service tools then ask for that code, so strangers cannot use up your allowance.
 4. Redeploy after changing storage or variables.
@@ -80,6 +80,7 @@ There are no user accounts. Before putting the service on the internet, set `FC_
 - `index.html`, `style.css`: markup and design tokens
 - `shell.js`: navigation, home screen, theme, drag and drop. `ui.js`, `api.js`, `viewer.js`: shared parts
 - `app.js` (ARW), `pdf2png.js`, `cmyk.js`, `cutout.js`: one file per tool
+- `site/`: collects the website's files for Vercel
 - `server.js`: static files, and starting and forwarding to the Python service
 - `service/cmyk`, `service/cutout`: the two processing engines, independent of each other
 
