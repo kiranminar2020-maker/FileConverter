@@ -3,132 +3,387 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>File Converter — ARW → JPG · PDF → PNG</title>
+<title>File Converter</title>
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/hanken-grotesk.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script>
+  // Applied before first paint so the theme and sidebar never flash.
+  try {
+    const t = localStorage.getItem('fc.theme');
+    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+    if (localStorage.getItem('fc.sidebar') === 'closed') document.documentElement.dataset.sidebar = 'closed';
+  } catch {}
+</script>
 </head>
 <body>
-<header>
-  <h1>File Converter</h1>
-  <p class="sub">Converts files right in your browser. Nothing is uploaded.</p>
-  <nav class="tabs" role="tablist">
-    <a href="#arw" role="tab" id="tab-arw">ARW <span class="arrow">→</span> JPG</a>
-    <a href="#pdf" role="tab" id="tab-pdf">PDF <span class="arrow">→</span> PNG</a>
-  </nav>
-</header>
+<svg width="0" height="0" class="sprite" aria-hidden="true"><symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4.5 20 11v8.5h-5.5V14h-5v5.5H4z"/></symbol>
+<symbol id="i-arw" viewBox="0 0 24 24"><circle style="stroke:var(--tint,currentColor)" cx="12" cy="12" r="9"/><path d="M12.00 8.00L20.93 13.15M15.46 10.00L15.46 20.31M15.46 14.00L6.54 19.15M12.00 16.00L3.07 10.85M8.54 14.00L8.54 3.69M8.54 10.00L17.46 4.85"/></symbol>
+<symbol id="i-pdf" viewBox="0 0 24 24"><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14.5 3.5V8H19"/><path style="stroke:var(--tint,currentColor)" d="M8.5 17.5l2.7-3.6 1.8 2.2 1.3-1.5 2.2 2.9z"/></symbol>
+<symbol id="i-cmyk" viewBox="0 0 24 24"><circle style="stroke:var(--c,currentColor)" cx="12" cy="8.7" r="5.2"/><circle style="stroke:var(--m,currentColor)" cx="8.6" cy="14.8" r="5.2"/><circle style="stroke:var(--y,currentColor)" cx="15.4" cy="14.8" r="5.2"/></symbol>
+<symbol id="i-cutout" viewBox="0 0 24 24"><path style="stroke:var(--tint,currentColor)" d="M3.5 7.5v-4h4M16.5 3.5h4v4M20.5 16.5v4h-4M7.5 20.5h-4v-4"/><circle cx="12" cy="9.8" r="2.8"/><path d="M6.8 17.8c.5-2.8 2.5-4.2 5.2-4.2s4.7 1.4 5.2 4.2"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2.9-1.2 1.8M12 16.6v.2"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15.5V4.5M7.5 9 12 4.5 16.5 9M4.5 15v4.5h15V15"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4.5v11M7.5 11l4.5 4.5 4.5-4.5M4.5 15v4.5h15V15"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5.5 12h13"/></symbol>
+<symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+<symbol id="i-panel" viewBox="0 0 24 24"><path d="M3.5 5h17v14h-17zM9.5 5v14"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 21 19.5H3zM12 10v4.5M12 16.8v.2"/></symbol>
+<symbol id="i-fail" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.8v.2"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5"/></symbol>
+<symbol id="i-redo" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4.5V9H15"/></symbol></svg>
 
-<!-- ======================= ARW → JPG ======================= -->
-<main id="view-arw" class="view">
-  <section class="panel settings">
-    <div class="field">
-      <label for="mode">Conversion mode</label>
-      <select id="mode">
-        <option value="full">Full RAW decode (best quality, slower)</option>
-        <option value="preview">Embedded preview (instant)</option>
-      </select>
-      <small id="modeHint">Develops the sensor data with LibRaw: full resolution, camera white balance.</small>
+<div class="shell">
+  <aside class="side" id="side">
+    <div class="brand">
+      <a href="#home" class="brand-link"><img src="icon.svg" width="28" height="28" alt=""><span>File Converter</span></a>
+      <button class="btn icon" id="collapse" aria-label="Collapse sidebar" title="Collapse sidebar"><svg class="ic " aria-hidden="true"><use href="#i-panel"/></svg></button>
     </div>
-    <div class="field">
-      <label for="quality">JPEG quality <output id="qualityOut">92</output></label>
-      <input id="quality" type="range" min="50" max="100" value="92">
-    </div>
-    <div class="field">
-      <label for="maxSize">Max long edge</label>
-      <select id="maxSize">
-        <option value="0">Original size</option>
-        <option value="6000">6000 px</option>
-        <option value="4000">4000 px</option>
-        <option value="3000">3000 px</option>
-        <option value="2048">2048 px</option>
-        <option value="1600">1600 px</option>
-      </select>
-    </div>
-    <div class="field full-only">
-      <label for="wb">White balance</label>
-      <select id="wb">
-        <option value="camera">As shot (camera)</option>
-        <option value="auto">Auto</option>
-      </select>
-    </div>
-    <div class="field full-only">
-      <label for="bright">Brightness <output id="brightOut">1.0</output></label>
-      <input id="bright" type="range" min="0.5" max="2" step="0.1" value="1">
-    </div>
-    <label class="check full-only"><input id="half" type="checkbox"> Half-size decode (4× faster)</label>
-  </section>
+    <nav aria-label="Main">
+      <a class="nav" href="#home" data-nav="home" title="Home"><svg class="ic " aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a>
+      <h2>Photo</h2>
+      <a class="nav" href="#arw" data-nav="arw" title="ARW to JPG"><svg class="ic " aria-hidden="true"><use href="#i-arw"/></svg><span>ARW to JPG</span></a>
+      <a class="nav" href="#background" data-nav="cutout" title="Background Remover"><svg class="ic " aria-hidden="true"><use href="#i-cutout"/></svg><span>Background Remover</span></a>
+      <h2>Print and PDF</h2>
+      <a class="nav" href="#pdf" data-nav="pdf" title="PDF to PNG"><svg class="ic " aria-hidden="true"><use href="#i-pdf"/></svg><span>PDF to PNG</span></a>
+      <a class="nav" href="#cmyk" data-nav="cmyk" title="RGB to CMYK"><svg class="ic " aria-hidden="true"><use href="#i-cmyk"/></svg><span>RGB to CMYK</span></a>
+      <span class="push"></span>
+      <a class="nav" href="#settings" data-nav="settings" title="Settings"><svg class="ic " aria-hidden="true"><use href="#i-settings"/></svg><span>Settings</span></a>
+      <a class="nav" href="#help" data-nav="help" title="Help"><svg class="ic " aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></a>
+    </nav>
+  </aside>
+  <div class="scrim" id="scrim"></div>
 
-  <section id="drop" class="panel drop" tabindex="0">
-    <input id="file" type="file" accept=".arw,.ARW,.srf,.sr2" multiple hidden>
-    <div class="drop-inner">
-      <div class="icon">⬆</div>
-      <p><strong>Drop .ARW files here</strong> or click to choose</p>
-      <small>Batch conversion supported</small>
+  <div class="stage">
+    <div class="mobile-bar">
+      <button class="btn icon" id="openMenu" aria-label="Open menu" aria-controls="side"><svg class="ic " aria-hidden="true"><use href="#i-menu"/></svg></button>
+      <span id="mobileTitle">File Converter</span>
     </div>
-  </section>
 
-  <section class="toolbar" id="toolbar" hidden>
-    <span id="summary"></span>
-    <div>
-      <button id="clear" class="ghost">Clear</button>
-      <button id="zip" disabled>Download all (.zip)</button>
-    </div>
-  </section>
+    <!-- ======================= Home ======================= -->
+    <main id="view-home" class="view home">
+      <header class="home-head">
+        <h1>What are you working on?</h1>
+        <p>Open a tool, or drop files on its icon to start straight away.</p>
+      </header>
+      <section class="launch" aria-label="Photo">
+        <h2>Photo</h2>
+        <div class="apps"><a class="app" href="#arw" data-drop-tool="arw"><span class="app-icon" data-tool="arw"><svg class="ic " aria-hidden="true"><use href="#i-arw"/></svg></span><span class="app-name">ARW to JPG</span><span class="app-desc">Develop Sony RAW photos</span></a>
+          <a class="app" href="#background" data-drop-tool="cutout"><span class="app-icon" data-tool="cutout"><svg class="ic " aria-hidden="true"><use href="#i-cutout"/></svg></span><span class="app-name">Background Remover</span><span class="app-desc">Cut out a subject as a transparent PNG</span></a></div>
+      </section>
+      <section class="launch" aria-label="Print and PDF">
+        <h2>Print and PDF</h2>
+        <div class="apps"><a class="app" href="#pdf" data-drop-tool="pdf"><span class="app-icon" data-tool="pdf"><svg class="ic " aria-hidden="true"><use href="#i-pdf"/></svg></span><span class="app-name">PDF to PNG</span><span class="app-desc">Export pages as images</span></a>
+          <a class="app" href="#cmyk" data-drop-tool="cmyk"><span class="app-icon" data-tool="cmyk"><svg class="ic " aria-hidden="true"><use href="#i-cmyk"/></svg></span><span class="app-name">RGB to CMYK</span><span class="app-desc">Prepare a PDF for professional printing</span></a></div>
+      </section>
+      <section class="recent" aria-label="Recent activity">
+        <div class="recent-head"><h2>Recent activity</h2><button class="btn text" id="clearRecent" hidden>Clear</button></div>
+        <ul id="recentList"></ul>
+        <p id="recentEmpty" class="muted">Files you convert will be listed here. Only their names are remembered, on this device.</p>
+      </section>
+    </main>
 
-  <section id="list" class="list"></section>
-</main>
-
-<!-- ======================= PDF → PNG ======================= -->
-<main id="view-pdf" class="view" hidden>
-  <section id="pdfDrop" class="panel drop" tabindex="0">
-    <input id="pdfFile" type="file" accept=".pdf,application/pdf" hidden>
-    <div class="drop-inner">
-      <div class="icon">⬆</div>
-      <p><strong>Drop a PDF here</strong> or click to choose</p>
-      <small>Every page becomes a PNG named 1.png, 2.png, 3.png …</small>
-    </div>
-  </section>
-
-  <p id="pdfStatus" class="status" hidden></p>
-
-  <section id="pdfControls" class="panel pdf-controls" hidden>
-    <div class="pdf-head">
-      <div>
-        <div class="name" id="pdfName"></div>
-        <div class="info" id="pdfInfo"></div>
+    <!-- ======================= ARW → JPG ======================= -->
+    <main id="view-arw" class="view ws" hidden>
+      <header class="ws-head"><div><h1>ARW to JPG</h1><p>Develops Sony RAW photos in your browser. Nothing is uploaded.</p></div></header>
+      <div class="ws-main">
+        <section id="drop" class="drop" tabindex="0" role="button" aria-label="Drop ARW files here or browse">
+          <input id="file" type="file" accept=".arw,.ARW,.srf,.sr2" multiple hidden>
+          <svg class="ic " aria-hidden="true"><use href="#i-upload"/></svg>
+          <p><strong>Drop ARW files here</strong> or browse</p>
+          <small>Sony .ARW, .SRF and .SR2. Add as many as you like.</small>
+        </section>
+        <section class="toolbar" id="toolbar" hidden>
+          <span id="summary" role="status"></span>
+          <div><button id="clear" class="btn quiet">Clear</button><button id="zip" class="btn primary" disabled>Download all (.zip)</button></div>
+        </section>
+        <section id="list" class="list"></section>
       </div>
-      <button id="pdfClose" class="ghost">Choose another PDF</button>
-    </div>
-    <div class="pdf-row">
-      <div class="field">
-        <label for="pdfDpi">Resolution</label>
-        <select id="pdfDpi">
-          <option value="72">72 DPI (screen, small)</option>
-          <option value="150" selected>150 DPI (good quality)</option>
-          <option value="300">300 DPI (print quality)</option>
-        </select>
-      </div>
-      <div class="field grow">
-        <label for="pdfPages">Pages to download</label>
-        <input id="pdfPages" type="text" placeholder="e.g. 1, 3, 5-8" autocomplete="off" spellcheck="false">
-        <small>Type page numbers or tick pages below. <a href="#" id="pdfSelAll">Select all</a> · <a href="#" id="pdfSelNone">Clear</a></small>
-      </div>
-    </div>
-    <div class="pdf-actions">
-      <span id="pdfProgress" class="info"></span>
-      <div>
-        <button id="pdfDlSel" class="ghost" disabled>Download selected</button>
-        <button id="pdfDlAll">Download all pages</button>
-      </div>
-    </div>
-  </section>
+      <aside class="inspector" aria-label="ARW settings">
+        <div class="insp-body settings">
+          <h2>Settings</h2>
+          <p class="muted small-text">Used for files you add from now on.</p>
+        <div class="field">
+          <label for="mode">Conversion mode</label>
+          <select id="mode">
+            <option value="full">Full RAW decode (best quality, slower)</option>
+            <option value="preview">Embedded preview (instant)</option>
+          </select>
+          <small id="modeHint">Develops the sensor data with LibRaw: full resolution, camera white balance.</small>
+        </div>
+        <div class="field">
+          <label for="quality">JPEG quality <output id="qualityOut">92</output></label>
+          <input id="quality" type="range" min="50" max="100" value="92">
+        </div>
+        <div class="field">
+          <label for="maxSize">Max long edge</label>
+          <select id="maxSize">
+            <option value="0">Original size</option>
+            <option value="6000">6000 px</option>
+            <option value="4000">4000 px</option>
+            <option value="3000">3000 px</option>
+            <option value="2048">2048 px</option>
+            <option value="1600">1600 px</option>
+          </select>
+        </div>
+        <div class="field full-only">
+          <label for="wb">White balance</label>
+          <select id="wb">
+            <option value="camera">As shot (camera)</option>
+            <option value="auto">Auto</option>
+          </select>
+        </div>
+        <div class="field full-only">
+          <label for="bright">Brightness <output id="brightOut">1.0</output></label>
+          <input id="bright" type="range" min="0.5" max="2" step="0.1" value="1">
+        </div>
+        <label class="check full-only"><input id="half" type="checkbox"> Half-size decode (4× faster)</label>
+        </div>
+      </aside>
+    </main>
 
-  <section id="pdfGrid" class="grid"></section>
-</main>
+    <!-- ======================= PDF → PNG ======================= -->
+    <main id="view-pdf" class="view ws solo" hidden>
+      <header class="ws-head"><div><h1>PDF to PNG</h1><p>Exports pages as images in your browser. Nothing is uploaded.</p></div></header>
+      <div class="ws-main">
+        <section id="pdfDrop" class="drop" tabindex="0" role="button" aria-label="Drop a PDF here or browse">
+          <input id="pdfFile" type="file" accept=".pdf,application/pdf" hidden>
+          <svg class="ic " aria-hidden="true"><use href="#i-upload"/></svg>
+          <p><strong>Drop a PDF here</strong> or browse</p>
+          <small>Pages are saved as 1.png, 2.png, 3.png and so on.</small>
+        </section>
+        <p id="pdfStatus" class="status" role="status" hidden></p>
+        <section id="pdfControls" class="pdf-controls" hidden>
+          <div class="pdf-head">
+            <div><div class="name" id="pdfName"></div><div class="info" id="pdfInfo"></div></div>
+            <button id="pdfClose" class="btn quiet">Choose another PDF</button>
+          </div>
+      <div class="pdf-row">
+        <div class="field">
+          <label for="pdfDpi">Resolution</label>
+          <select id="pdfDpi">
+            <option value="72">72 DPI (screen, small)</option>
+            <option value="150" selected>150 DPI (good quality)</option>
+            <option value="300">300 DPI (print quality)</option>
+          </select>
+        </div>
+        <div class="field grow">
+          <label for="pdfPages">Pages to download</label>
+          <input id="pdfPages" type="text" placeholder="e.g. 1, 3, 5-8" autocomplete="off" spellcheck="false">
+          <small>Type page numbers or tick pages below. <a href="#" id="pdfSelAll">Select all</a> · <a href="#" id="pdfSelNone">Clear</a></small>
+        </div>
+      </div>
+  
+          <div class="pdf-actions">
+            <span id="pdfProgress" class="info" role="status"></span>
+            <div><button id="pdfDlSel" class="btn quiet" disabled>Download selected</button><button id="pdfDlAll" class="btn primary">Download all pages</button></div>
+          </div>
+        </section>
+        <section id="pdfGrid" class="grid"></section>
+      </div>
+    </main>
 
-<footer>
-  RAW decoding by <a href="https://www.libraw.org/" target="_blank" rel="noopener">LibRaw</a> ·
-  PDF rendering by <a href="https://mozilla.github.io/pdf.js/" target="_blank" rel="noopener">PDF.js</a>.
-  Files stay on your device.
-</footer>
+    <!-- ======================= RGB → CMYK ======================= -->
+    <main id="view-cmyk" class="view ws" hidden>
+      <header class="ws-head"><div><h1>RGB to CMYK</h1><p>Converts colours with ICC profiles. Text, vectors, fonts and image resolution stay as they are.</p></div></header>
+      <div class="ws-main fill">
+        <div class="offline" data-offline hidden><svg class="ic " aria-hidden="true"><use href="#i-alert"/></svg><div><strong data-offline-title>This tool needs the processing service</strong><p data-offline-text></p></div><button class="btn quiet" data-retry>Check again</button></div>
+        <section id="cmykDrop" class="drop" tabindex="0" role="button" aria-label="Drop a PDF here or browse">
+          <input id="cmykFile" type="file" accept=".pdf,application/pdf" hidden>
+          <svg class="ic " aria-hidden="true"><use href="#i-upload"/></svg>
+          <p><strong>Drop a PDF here</strong> or browse</p>
+          <small><span id="cmykLimit">PDF files</span></small>
+        </section>
+        <div id="cmykWork" class="work" hidden>
+          <div class="filebar">
+            <svg class="ic " aria-hidden="true"><use href="#i-pdf"/></svg>
+            <div class="filebar-text"><div class="name" id="cmykName"></div><div class="info" id="cmykInfo"></div></div>
+            <button class="btn quiet" id="cmykReplace">Replace</button>
+            <button class="btn icon" id="cmykRemove" aria-label="Remove file" title="Remove file"><svg class="ic " aria-hidden="true"><use href="#i-close"/></svg></button>
+          </div>
+          <ol class="steps" id="cmykSteps" hidden></ol>
+          <div class="failure" id="cmykError" role="alert" hidden></div>
+          <div class="viewer-bar" id="cmykViewerBar">
+            <div class="seg" role="group" aria-label="Comparison view"></div>
+            <div class="pager" hidden><button class="btn icon" data-prev aria-label="Previous page"><svg class="ic " aria-hidden="true"><use href="#i-left"/></svg></button><label class="sr" for="cmykViewerPage">Page</label><input id="cmykViewerPage" data-page inputmode="numeric" autocomplete="off"><span data-pages></span><button class="btn icon" data-next aria-label="Next page"><svg class="ic " aria-hidden="true"><use href="#i-right"/></svg></button></div>
+            <div class="zoom"><button class="btn icon" data-zoom="out" aria-label="Zoom out"><svg class="ic " aria-hidden="true"><use href="#i-minus"/></svg></button><output data-level>100%</output><button class="btn icon" data-zoom="in" aria-label="Zoom in"><svg class="ic " aria-hidden="true"><use href="#i-plus"/></svg></button><button class="btn icon" data-zoom="fit" aria-label="Fit to screen" title="Fit to screen"><svg class="ic " aria-hidden="true"><use href="#i-fit"/></svg></button></div>
+          </div>
+          <div class="viewer" id="cmykViewer" tabindex="0" aria-label="Preview. Drag to pan, plus and minus to zoom, 0 to fit."></div>
+        </div>
+      </div>
+      <aside class="inspector" aria-label="CMYK settings">
+        <div class="tabs" role="tablist" aria-label="Panel">
+          <button role="tab" id="ctab-settings" aria-controls="cpanel-settings" aria-selected="true">Settings</button>
+          <button role="tab" id="ctab-document" aria-controls="cpanel-document" aria-selected="false" disabled>Document</button>
+          <button role="tab" id="ctab-report" aria-controls="cpanel-report" aria-selected="false" disabled>Report</button>
+        </div>
+        <form class="insp-body" id="cpanel-settings" role="tabpanel" aria-labelledby="ctab-settings">
+          <h2>Colour profile</h2>
+          <div class="field">
+            <label for="cmykProfile">Output profile</label>
+            <select id="cmykProfile" name="profile"></select>
+            <small id="cmykProfileNote"></small>
+          </div>
+          <button type="button" class="btn quiet wide" id="cmykIcc"><svg class="ic " aria-hidden="true"><use href="#i-upload"/></svg>Add a printer’s ICC profile</button>
+          <input type="file" id="cmykIccFile" accept=".icc,.icm" hidden>
+          <p class="hint">If your printer recommends a profile, use that one. It matters more than any other setting here.</p>
+          <h2>Conversion</h2>
+          <div class="field">
+            <label for="cmykIntent">Rendering intent</label>
+            <select id="cmykIntent" name="intent">
+              <option value="relative">Relative colorimetric (recommended)</option>
+              <option value="perceptual">Perceptual (photos with vivid colour)</option>
+              <option value="saturation">Saturation (charts)</option>
+              <option value="absolute">Absolute colorimetric (proofing)</option>
+            </select>
+          </div>
+          <label class="switch"><input type="checkbox" name="bpc" checked><span>Black-point compensation<small>Keeps shadow detail</small></span></label>
+          <div class="field">
+            <label for="cmykBlack">Black text and lines</label>
+            <select id="cmykBlack" name="black">
+              <option value="black">Pure black prints with black ink only</option>
+              <option value="neutral">Black and all greys use black ink only</option>
+              <option value="none">Convert like any other colour</option>
+            </select>
+            <small>Black ink only keeps small text sharp. Images are not affected.</small>
+          </div>
+          <div class="field">
+            <label for="cmykExisting">Existing CMYK</label>
+            <select id="cmykExisting" name="cmyk">
+              <option value="preserve">Keep the original ink values</option>
+              <option value="retarget">Convert profiled CMYK to the output profile</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="cmykSource">Untagged RGB is treated as</label>
+            <select id="cmykSource" name="source"><option value="srgb">sRGB</option><option value="adobergb">Adobe RGB (1998)</option></select>
+          </div>
+          <h2>Output</h2>
+          <div class="field">
+            <label for="cmykOut">File name</label>
+            <input id="cmykOut" type="text" autocomplete="off" spellcheck="false" placeholder="Document-CMYK">
+          </div>
+          <div class="field">
+            <label for="cmykImages">Converted images</label>
+            <select id="cmykImages" name="images">
+              <option value="lossless">Lossless (larger file)</option>
+              <option value="jpeg">Keep JPEGs as JPEG, quality 97</option>
+            </select>
+          </div>
+          <p class="hint">Always kept: page size and rotation, layout, live text, embedded fonts, vectors, spot inks, layers and full image resolution. Images are never downsampled.</p>
+        </form>
+        <div class="insp-body" id="cpanel-document" role="tabpanel" aria-labelledby="ctab-document" hidden></div>
+        <div class="insp-body" id="cpanel-report" role="tabpanel" aria-labelledby="ctab-report" hidden></div>
+        <div class="insp-foot">
+          <button class="btn primary wide" id="cmykConvert" disabled>Convert to CMYK</button>
+          <a class="btn primary wide" id="cmykDownload" hidden><svg class="ic " aria-hidden="true"><use href="#i-download"/></svg>Download PDF</a>
+        </div>
+      </aside>
+    </main>
+
+    <!-- ======================= Background remover ======================= -->
+    <main id="view-cutout" class="view ws" hidden>
+      <header class="ws-head"><div><h1>Background Remover</h1><p>Cuts out the subject and saves a transparent PNG at the original size.</p></div></header>
+      <div class="ws-main fill">
+        <div class="offline" data-offline hidden><svg class="ic " aria-hidden="true"><use href="#i-alert"/></svg><div><strong data-offline-title>This tool needs the processing service</strong><p data-offline-text></p></div><button class="btn quiet" data-retry>Check again</button></div>
+        <section id="cutDrop" class="drop" tabindex="0" role="button" aria-label="Drop photos here or browse">
+          <input id="cutFile" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" multiple hidden>
+          <svg class="ic " aria-hidden="true"><use href="#i-upload"/></svg>
+          <p><strong>Drop photos here</strong> or browse</p>
+          <small><span id="cutLimit">PNG, JPG and WebP</span></small>
+        </section>
+        <div id="cutWork" class="work" hidden>
+          <div class="filebar">
+            <svg class="ic " aria-hidden="true"><use href="#i-cutout"/></svg>
+            <div class="filebar-text"><div class="name" id="cutName"></div><div class="info" id="cutInfo" role="status"></div></div>
+            <button class="btn quiet" id="cutAdd"><svg class="ic " aria-hidden="true"><use href="#i-plus"/></svg>Add photos</button>
+          </div>
+          <div class="viewer-bar" id="cutViewerBar">
+            <div class="seg" role="group" aria-label="Comparison view"></div>
+            <div class="pager" hidden><button class="btn icon" data-prev aria-label="Previous page"><svg class="ic " aria-hidden="true"><use href="#i-left"/></svg></button><label class="sr" for="cutViewerPage">Page</label><input id="cutViewerPage" data-page inputmode="numeric" autocomplete="off"><span data-pages></span><button class="btn icon" data-next aria-label="Next page"><svg class="ic " aria-hidden="true"><use href="#i-right"/></svg></button></div>
+            <div class="zoom"><button class="btn icon" data-zoom="out" aria-label="Zoom out"><svg class="ic " aria-hidden="true"><use href="#i-minus"/></svg></button><output data-level>100%</output><button class="btn icon" data-zoom="in" aria-label="Zoom in"><svg class="ic " aria-hidden="true"><use href="#i-plus"/></svg></button><button class="btn icon" data-zoom="fit" aria-label="Fit to screen" title="Fit to screen"><svg class="ic " aria-hidden="true"><use href="#i-fit"/></svg></button></div>
+          </div>
+          <div class="viewer" id="cutViewer" tabindex="0" aria-label="Preview. Drag to pan, plus and minus to zoom, 0 to fit."></div>
+          <div class="strip" id="cutStrip" role="listbox" aria-label="Photos" aria-orientation="horizontal"></div>
+        </div>
+      </div>
+      <aside class="inspector" aria-label="Background remover settings">
+        <div class="insp-body">
+          <h2>Method</h2>
+          <div class="choices" role="radiogroup" aria-label="Method" id="cutModels"></div>
+          <label class="switch"><input type="checkbox" id="cutRefine" checked><span>Refine edges<small>Follows hair and outlines in large photos</small></span></label>
+          <label class="switch"><input type="checkbox" id="cutClean" checked><span>Remove colour fringes<small>Clears the halo left by the old background</small></span></label>
+          <button class="btn quiet wide" id="cutRerun" disabled><svg class="ic " aria-hidden="true"><use href="#i-redo"/></svg>Process this photo again</button>
+          <h2>Preview background</h2>
+          <div class="swatches" id="cutBg" role="radiogroup" aria-label="Preview background">
+            <button role="radio" data-bg="" class="sw checker" aria-checked="true" aria-label="Transparent" title="Transparent"></button>
+            <button role="radio" data-bg="#ffffff" class="sw" style="background:#fff" aria-checked="false" aria-label="White" title="White"></button>
+            <button role="radio" data-bg="#000000" class="sw" style="background:#000" aria-checked="false" aria-label="Black" title="Black"></button>
+            <label class="sw custom" title="Custom colour"><input type="color" id="cutColour" value="#3a7d5c" aria-label="Custom colour"></label>
+          </div>
+          <p class="hint">For checking edges only. The downloaded PNG is always transparent.</p>
+        </div>
+        <div class="insp-foot">
+          <a class="btn primary wide disabled" id="cutDownload" aria-disabled="true"><svg class="ic " aria-hidden="true"><use href="#i-download"/></svg>Download PNG</a>
+          <button class="btn quiet wide" id="cutZip" hidden>Download all (.zip)</button>
+        </div>
+      </aside>
+    </main>
+
+    <!-- ======================= Settings ======================= -->
+    <main id="view-settings" class="view page" hidden>
+      <h1>Settings</h1>
+      <section>
+        <h2>Appearance</h2>
+        <div class="seg" role="group" aria-label="Theme" id="themeSeg"><button data-theme-set="system">System</button><button data-theme-set="light">Light</button><button data-theme-set="dark">Dark</button></div>
+        <p class="hint">The interface uses neutral greys in both themes so it does not affect how you judge colour.</p>
+      </section>
+      <section>
+        <h2>Processing service</h2>
+        <p class="svc" id="svcState" role="status"></p>
+        <p class="hint">RGB to CMYK and Background Remover run in a Python service started by <code>node server.js</code>. Leave the address empty to use the one that came with this page.</p>
+        <form id="svcForm" class="inline-form"><label class="sr" for="svcUrl">Service address</label><input id="svcUrl" type="url" placeholder="https://tools.example.com"><button class="btn quiet">Save and check</button></form>
+      </section>
+      <section>
+        <h2>Privacy</h2>
+        <p class="hint">Recent activity stores file names in this browser. Files sent to the processing service are deleted when you remove them, or after <span id="svcKeep">60</span> minutes.</p>
+        <button class="btn quiet" id="clearRecent2">Clear recent activity</button>
+      </section>
+    </main>
+
+    <!-- ======================= Help ======================= -->
+    <main id="view-help" class="view page" hidden>
+      <h1>Help</h1>
+      <section><h2>RGB to CMYK</h2>
+        <p>The converter rewrites colour values inside the PDF and leaves everything else alone. Pages are never turned into images.</p>
+        <p>CMYK ink cannot reproduce every screen colour. Bright blues, greens and oranges become duller, whichever tool does the conversion. The CMYK preview simulates the selected profile on your screen, so a printed proof is still the final word.</p>
+        <p>The result is a CMYK PDF with an output intent. It is not certified as PDF/X; ask your printer if they need that.</p></section>
+      <section><h2>Background Remover</h2>
+        <p>Best quality takes around 20 seconds per photo on a laptop, Fast around 4. If one method misses part of the subject, try the other.</p>
+        <p>Glass, smoke and other see-through things are difficult: the background seen through them may stay in the picture.</p></section>
+      <section><h2>ARW to JPG and PDF to PNG</h2>
+        <p>These run entirely in your browser, so they also work without the processing service.</p></section>
+      <section><h2>Preview shortcuts</h2>
+        <dl class="keys"><dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Zoom</dd><dt><kbd>0</kbd></dt><dd>Fit to screen</dd><dt><kbd>Arrows</kbd></dt><dd>Move around</dd><dt><kbd>Page Up</kbd> <kbd>Page Down</kbd></dt><dd>Change page or photo</dd></dl></section>
+      <section><h2>About</h2>
+        <p>RAW decoding by <a href="https://www.libraw.org/" target="_blank" rel="noopener">LibRaw</a>. PDF rendering by <a href="https://mozilla.github.io/pdf.js/" target="_blank" rel="noopener">PDF.js</a> and <a href="https://ghostscript.com/" target="_blank" rel="noopener">Ghostscript</a>. PDF editing by <a href="https://pikepdf.readthedocs.io/" target="_blank" rel="noopener">pikepdf</a>, colour management by <a href="https://www.littlecms.com/" target="_blank" rel="noopener">Little CMS</a>. Background models: <a href="https://github.com/ZhengPeng7/BiRefNet" target="_blank" rel="noopener">BiRefNet</a> (MIT) and <a href="https://github.com/xuebinqin/DIS" target="_blank" rel="noopener">IS-Net</a> (Apache 2.0). Typeface: Hanken Grotesk (OFL).</p></section>
+    </main>
+  </div>
+</div>
+
+<div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+<dialog id="passwordDialog" class="dialog">
+  <form method="dialog"><h2>Password needed</h2><p id="passwordText"></p><label class="sr" for="passwordInput">Password</label><input id="passwordInput" type="password" autocomplete="off"><div class="dialog-actions"><button class="btn quiet" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="ok">Open</button></div></form>
+</dialog>
 
 <template id="itemTpl">
   <article class="item">
@@ -138,7 +393,7 @@
       <div class="info"></div>
       <div class="bar"><div></div></div>
     </div>
-    <div class="actions"><a class="btn dl" hidden>Download</a></div>
+    <div class="actions"><a class="btn quiet dl" hidden>Download</a></div>
   </article>
 </template>
 
@@ -147,24 +402,16 @@
     <label class="page-thumb"><canvas></canvas><input type="checkbox" class="page-check"></label>
     <div class="page-foot">
       <span class="page-label"></span>
-      <button class="ghost small page-dl">PNG</button>
+      <button class="btn quiet small page-dl">PNG</button>
     </div>
   </article>
 </template>
 
-<script>
-  // Tab switching (#arw / #pdf)
-  function showTab() {
-    const t = location.hash === '#pdf' ? 'pdf' : 'arw';
-    for (const id of ['arw', 'pdf']) {
-      document.getElementById('view-' + id).hidden = id !== t;
-      document.getElementById('tab-' + id).setAttribute('aria-selected', id === t);
-    }
-  }
-  addEventListener('hashchange', showTab);
-  showTab();
-</script>
 <script type="module" src="app.js"></script>
 <script type="module" src="pdf2png.js"></script>
+<script type="module" src="cmyk.js"></script>
+<script type="module" src="cutout.js"></script>
+<!-- Last, so every tool is listening before the first route and service check. -->
+<script type="module" src="shell.js"></script>
 </body>
 </html>

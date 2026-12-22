@@ -1,0 +1,22 @@
+[project]
+name = "fileconverter-service"
+version = "1.0.0"
+description = "Local processing service: RGB to CMYK PDF conversion and background removal"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+  "fastapi",
+  "uvicorn",
+  "python-multipart",
+  "pikepdf",
+  "pillow",
+  "numpy",
+  "pypdfium2",
+  "onnxruntime",
+  "opencv-python-headless",
+]
+
+[dependency-groups]
+dev = ["pytest", "pytest-xdist", "httpx", "reportlab"]
+
+[tool.uv]
+package = false

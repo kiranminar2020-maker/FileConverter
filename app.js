@@ -1,5 +1,6 @@
 import LibRaw from './lib/index.js';
 import { makeZip, saveBlob } from './zip.js';
+import { registerTool, toast, addRecent, fmtBytes } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -32,10 +33,8 @@ els.drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key ===
 els.file.addEventListener('change', () => { addFiles(els.file.files); els.file.value = ''; });
 ['dragenter', 'dragover'].forEach((t) => els.drop.addEventListener(t, (e) => { e.preventDefault(); els.drop.classList.add('over'); }));
 ['dragleave', 'drop'].forEach((t) => els.drop.addEventListener(t, (e) => { e.preventDefault(); els.drop.classList.remove('over'); }));
-els.drop.addEventListener('drop', (e) => addFiles(e.dataTransfer.files));
-// Allow dropping anywhere on the page
-window.addEventListener('dragover', (e) => e.preventDefault());
-window.addEventListener('drop', (e) => { e.preventDefault(); if (e.target !== els.drop && !els.drop.contains(e.target)) addFiles(e.dataTransfer.files); });
+// Dropped files arrive through the page-wide handler in shell.js.
+registerTool('arw', { accept: /\.(arw|srf|sr2)$/i, formats: 'Sony .ARW, .SRF or .SR2', multiple: true, open: addFiles });
 
 els.clear.addEventListener('click', () => {
   for (let i = jobs.length - 1; i >= 0; i--) {
@@ -51,7 +50,7 @@ els.zip.addEventListener('click', downloadZip);
 function addFiles(fileList) {
   const files = [...fileList].filter((f) => /\.(arw|srf|sr2)$/i.test(f.name));
   const skipped = fileList.length - files.length;
-  if (skipped) alert(`${skipped} file(s) skipped — only Sony .ARW / .SRF / .SR2 files are supported.`);
+  if (skipped) toast(`${skipped} file${skipped > 1 ? 's' : ''} skipped. Only Sony .ARW, .SRF and .SR2 files are supported.`, 'error');
   for (const file of files) {
     const el = els.tpl.content.firstElementChild.cloneNode(true);
     el.classList.add('queued');
@@ -101,6 +100,7 @@ async function runQueue() {
       setInfo(job, `${result.width}×${result.height} · ${fmtBytes(result.blob.size)} · ${secs}s` + (result.note ? ` · ${result.note}` : ''), result.note ? '' : 'ok');
       job.el.querySelector('.thumb').innerHTML = `<img alt="" src="${job.url}">`;
       const a = job.el.querySelector('.dl');
+      addRecent('arw', job.outName);
       a.href = job.url; a.download = job.outName; a.hidden = false;
     } catch (err) {
       console.error(err);
@@ -300,10 +300,4 @@ async function downloadZip() {
     els.zip.textContent = prevLabel;
     updateSummary();
   }
-}
-
-function fmtBytes(b) {
-  if (b < 1024) return b + ' B';
-  if (b < 1048576) return (b / 1024).toFixed(0) + ' KB';
-  return (b / 1048576).toFixed(1) + ' MB';
 }

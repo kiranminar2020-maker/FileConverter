@@ -1,5 +1,6 @@
 import * as pdfjsLib from './lib/pdfjs/pdf.min.mjs';
 import { makeZip, saveBlob } from './zip.js';
+import { registerTool, askPassword, addRecent, fmtBytes } from './ui.js';
 
 const BASE = new URL('./lib/pdfjs/', import.meta.url).href;
 pdfjsLib.GlobalWorkerOptions.workerSrc = BASE + 'pdf.worker.min.mjs';
@@ -30,7 +31,8 @@ els.drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key ===
 els.file.addEventListener('change', () => { if (els.file.files[0]) openPdf(els.file.files[0]); els.file.value = ''; });
 ['dragenter', 'dragover'].forEach((t) => els.drop.addEventListener(t, (e) => { e.preventDefault(); els.drop.classList.add('over'); }));
 ['dragleave', 'drop'].forEach((t) => els.drop.addEventListener(t, (e) => { e.preventDefault(); els.drop.classList.remove('over'); }));
-els.drop.addEventListener('drop', (e) => { const f = e.dataTransfer.files[0]; if (f) openPdf(f); });
+// Dropped files arrive through the page-wide handler in shell.js.
+registerTool('pdf', { accept: /\.pdf$/i, formats: 'PDF', multiple: false, open: (files) => openPdf(files[0]) });
 els.close.addEventListener('click', reset);
 
 function setStatus(text, isErr = false) {
@@ -67,11 +69,11 @@ async function openPdf(file) {
       wasmUrl: BASE + 'wasm/',
       iccUrl: BASE + 'iccs/',
     });
-    task.onPassword = (update, reason) => {
+    task.onPassword = async (update, reason) => {
       const msg = reason === pdfjsLib.PasswordResponses.INCORRECT_PASSWORD
-        ? 'Wrong password. Try again:'
-        : 'This PDF is password protected. Enter the password:';
-      const pw = prompt(msg);
+        ? 'That password did not work. Try again.'
+        : `${file.name} is password protected.`;
+      const pw = await askPassword(msg);
       if (pw === null) task.destroy(); else update(pw);
     };
     doc = await task.promise;
@@ -244,6 +246,7 @@ async function downloadPages(nums) {
       saveBlob(await makeZip(files), `${baseName}-${all ? 'all-pages' : 'pages'}.zip`);
     }
     els.progress.textContent = nums.length === 1 ? `Saved ${nums[0]}.png` : `Saved ${nums.length} pages as a zip`;
+    addRecent('pdf', `${baseName}.pdf`);
   } catch (err) {
     console.error(err);
     els.progress.textContent = 'Failed: ' + (err?.message || err);
@@ -251,10 +254,4 @@ async function downloadPages(nums) {
     busy = false;
     updateSelectionUI(false);
   }
-}
-
-function fmtBytes(b) {
-  if (b < 1024) return b + ' B';
-  if (b < 1048576) return (b / 1024).toFixed(0) + ' KB';
-  return (b / 1048576).toFixed(1) + ' MB';
 }
